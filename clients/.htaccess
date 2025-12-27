@@ -1,0 +1,44 @@
+RewriteEngine On
+RewriteBase /kind-well/clients/
+
+# Redirect root ke index.html
+DirectoryIndex index.html
+
+# Jika mengakses folder clients/ langsung, redirect ke index.html
+RewriteCond %{REQUEST_URI} ^/kind-well/clients/?$
+RewriteRule ^.*$ index.html [L]
+
+# Jika mengakses views/ tanpa file, redirect ke dashboard
+RewriteCond %{REQUEST_URI} ^/kind-well/clients/views/?$
+RewriteRule ^.*$ views/dashboard/dashboard.html [L]
+
+# Enable clean URLs - remove .html extension (optional)
+# RewriteCond %{REQUEST_FILENAME} !-f
+# RewriteCond %{REQUEST_FILENAME} !-d
+# RewriteCond %{REQUEST_FILENAME}.html -f
+# RewriteRule ^(.+)$ $1.html [L,QSA]
+
+# Prevent directory listing
+Options -Indexes
+
+# Security headers
+<IfModule mod_headers.c>
+    # Prevent clickjacking
+    Header set X-Frame-Options "SAMEORIGIN"
+    
+    # XSS Protection
+    Header set X-XSS-Protection "1; mode=block"
+    
+    # Prevent MIME sniffing
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# Cache static assets
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/gif "access plus 1 year"
+</IfModule>

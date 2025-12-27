@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Pasien - KindWell</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Poppins", sans-serif;
+        }
+
+        body {
+            background: #f5f7fa;
+            min-height: 100vh;
+        }
+
+        /* Navbar */
+        .navbar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+            text-decoration: none;
+            color: white;
+        }
+
+        .navbar-user {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .btn-logout {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .btn-logout:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .page-header h1 {
+            font-size: 2rem;
+            color: #2b2d42;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        /* Search Box */
+        .search-box {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        /* Table */
+        .table-container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        th,
+        td {
+            padding: 15px;
+            text-align: left;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid #f0f0f0;
+            transition: background 0.2s ease;
+        }
+
+        tbody tr:hover {
+            background: #f8f9fa;
+        }
+
+        .btn-action {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            margin-right: 5px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-edit {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-edit:hover {
+            background: #45a049;
+        }
+
+        .btn-delete {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-delete:hover {
+            background: #da190b;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            color: #2b2d42;
+        }
+
+        .btn-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            border-radius: 10px;
+            color: white;
+            font-weight: 500;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+            z-index: 1001;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .toast-error {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <a href="../dashboard/dashboard.html" class="navbar-brand">🤱 KindWell</a>
+        <div class="navbar-user">
+            <button class="btn-logout" onclick="logout()">Keluar</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header">
+            <h1>👥 Data Pasien</h1>
+            <button class="btn-primary" onclick="openCreateModal()" id="btnCreate">+ Tambah Pasien</button>
+        </div>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 Cari pasien (nama atau NIK)..."
+                onkeyup="searchPatients()">
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Nama</th>
+                        <th>NIK</th>
+                        <th>Usia</th>
+                        <th>Alamat</th>
+                        <th>Telepon</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="patientTable">
+                    <tr>
+                        <td colspan="7" class="loading">Memuat data...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal Create/Edit -->
+    <div class="modal" id="patientModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Tambah Pasien</h2>
+                <button class="btn-close" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="patientForm">
+                <input type="hidden" id="patientId">
+
+                <div class="form-group">
+                    <label for="name">Nama Lengkap *</label>
+                    <input type="text" id="name" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="nik">NIK (16 digit) *</label>
+                    <input type="text" id="nik" required maxlength="16" pattern="[0-9]{16}">
+                </div>
+
+                <div class="form-group">
+                    <label for="age">Usia *</label>
+                    <input type="number" id="age" required min="0">
+                </div>
+
+                <div class="form-group">
+                    <label for="address">Alamat</label>
+                    <textarea id="address" rows="3"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">Telepon</label>
+                    <input type="tel" id="phone">
+                </div>
+
+                <button type="submit" class="btn-primary" id="btnSubmit">Simpan</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="../../js/api-client.js"></script>
+    <script src="../../js/auth.js"></script>
+    <script src="../../js/ui-utils.js"></script>
+    <script>
+        let patients = [];
+        let editingId = null;
+
+        // Require admin access
+        const user = getCurrentUser();
+        if (user && user.role !== 'bidan') {
+            document.getElementById('btnCreate').style.display = 'none';
+        }
+
+        // Load patients
+        async function loadPatients() {
+            try {
+                const response = await api.get('/api/patients', { limit: 100 });
+
+                if (response.success) {
+                    patients = response.data.data;
+                    renderPatients(patients);
+                }
+            } catch (error) {
+                console.error('Failed to load patients:', error);
+                document.getElementById('patientTable').innerHTML = '<tr><td colspan="7" class="loading">Gagal memuat data</td></tr>';
+            }
+        }
+
+        // Render patients table
+        function renderPatients(data) {
+            if (data.length === 0) {
+                document.getElementById('patientTable').innerHTML = '<tr><td colspan="7" class="loading">Tidak ada data pasien</td></tr>';
+                return;
+            }
+
+            const html = data.map((patient, index) => `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td>${patient.name}</td>
+                    <td>${patient.nik}</td>
+                    <td>${patient.age} tahun</td>
+                    <td>${patient.address || '-'}</td>
+                    <td>${patient.phone || '-'}</td>
+                    <td>
+                        ${user.role === 'bidan' ? `
+                            <button class="btn-action btn-edit" onclick="openEditModal(${patient.id})">Edit</button>
+                            <button class="btn-action btn-delete" onclick="deletePatient(${patient.id})">Hapus</button>
+                        ` : ''}
+                    </td>
+                </tr>
+            `).join('');
+
+            document.getElementById('patientTable').innerHTML = html;
+        }
+
+        // Search patients
+        function searchPatients() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = patients.filter(p =>
+                p.name.toLowerCase().includes(query) ||
+                p.nik.includes(query)
+            );
+            renderPatients(filtered);
+        }
+
+        // Open create modal
+        function openCreateModal() {
+            editingId = null;
+            document.getElementById('modalTitle').textContent = 'Tambah Pasien';
+            document.getElementById('patientForm').reset();
+            document.getElementById('patientId').value = '';
+            document.getElementById('patientModal').classList.add('show');
+        }
+
+        // Open edit modal
+        async function openEditModal(id) {
+            editingId = id;
+            document.getElementById('modalTitle').textContent = 'Edit Pasien';
+
+            try {
+                const response = await api.get(`/api/patients/${id}`);
+
+                if (response.success) {
+                    const patient = response.data;
+                    document.getElementById('patientId').value = patient.id;
+                    document.getElementById('name').value = patient.name;
+                    document.getElementById('nik').value = patient.nik;
+                    document.getElementById('age').value = patient.age;
+                    document.getElementById('address').value = patient.address || '';
+                    document.getElementById('phone').value = patient.phone || '';
+                    document.getElementById('patientModal').classList.add('show');
+                }
+            } catch (error) {
+                showError('Gagal memuat data pasien');
+            }
+        }
+
+        // Close modal
+        function closeModal() {
+            document.getElementById('patientModal').classList.remove('show');
+        }
+
+        // Handle form submission
+        document.getElementById('patientForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const data = {
+                name: document.getElementById('name').value,
+                nik: document.getElementById('nik').value,
+                age: parseInt(document.getElementById('age').value),
+                address: document.getElementById('address').value,
+                phone: document.getElementById('phone').value
+            };
+
+            const btnSubmit = document.getElementById('btnSubmit');
+            showLoading(btnSubmit);
+
+            try {
+                let response;
+                if (editingId) {
+                    response = await api.put(`/api/patients/${editingId}`, data);
+                } else {
+                    response = await api.post('/api/patients', data);
+                }
+
+                if (response.success) {
+                    showSuccess(editingId ? 'Pasien berhasil diupdate' : 'Pasien berhasil ditambahkan');
+                    closeModal();
+                    loadPatients();
+                }
+            } catch (error) {
+                showError(error.message || 'Gagal menyimpan data');
+            } finally {
+                hideLoading(btnSubmit);
+            }
+        });
+
+        // Delete patient
+        async function deletePatient(id) {
+            if (!showConfirm('Apakah Anda yakin ingin menghapus data pasien ini?')) {
+                return;
+            }
+            try {
+                const response = await api.delete(`/api/patients/${id}`);
+
+                if (response.success) {
+                    showSuccess('Pasien berhasil dihapus');
+                    loadPatients();
+                }
+            } catch (error) {
+                showError('Gagal menghapus pasien');
+            }
+        }
+
+        // Initialize
+        requireAuth();
+        loadPatients();
+    </script>
+</body>
+
+</html>

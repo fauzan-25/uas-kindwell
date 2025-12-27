@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Kunjungan - KindWell</title>
+    <link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+
+<body>
+    <nav class="navbar">
+        <a href="../dashboard/dashboard.html" class="navbar-brand">🤱 KindWell</a>
+        <div class="navbar-user">
+            <button class="btn-logout" onclick="logout()">Keluar</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header">
+            <h1>📅 Data Kunjungan</h1>
+            <button class="btn-primary" onclick="openCreateModal()" id="btnCreate">+ Tambah Kunjungan</button>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Pasien</th>
+                        <th>Tanggal</th>
+                        <th>Berat (kg)</th>
+                        <th>Tekanan Darah</th>
+                        <th>Catatan</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="visitTable">
+                    <tr>
+                        <td colspan="7" class="loading">Memuat data...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="visitModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Tambah Kunjungan</h2>
+                <button class="btn-close" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="visitForm">
+                <input type="hidden" id="visitId">
+
+                <div class="form-group">
+                    <label for="patient_id">Pasien *</label>
+                    <select id="patient_id" required></select>
+                </div>
+
+                <div class="form-group">
+                    <label for="visit_date">Tanggal Kunjungan *</label>
+                    <input type="date" id="visit_date" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="weight">Berat Badan (kg)</label>
+                    <input type="number" id="weight" step="0.1">
+                </div>
+
+                <div class="form-group">
+                    <label for="blood_pressure">Tekanan Darah</label>
+                    <input type="text" id="blood_pressure" placeholder="120/80">
+                </div>
+
+                <div class="form-group">
+                    <label for="notes">Catatan</label>
+                    <textarea id="notes" rows="4"></textarea>
+                </div>
+
+                <button type="submit" class="btn-primary" id="btnSubmit">Simpan</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="../../js/api-client.js"></script>
+    <script src="../../js/auth.js"></script>
+    <script src="../../js/ui-utils.js"></script>
+    <script>
+        let visits = [];
+        let patients = [];
+        let editingId = null;
+        const user = getCurrentUser();
+
+        if (user && user.role !== 'bidan') {
+            document.getElementById('btnCreate').style.display = 'none';
+        }
+
+        async function loadPatients() {
+            try {
+                const response = await api.get('/api/patients', { limit: 100 });
+                if (response.success) {
+                    patients = response.data.data;
+                    const select = document.getElementById('patient_id');
+                    select.innerHTML = '<option value="">Pilih Pasien</option>' +
+                        patients.map(p => `<option value="${p.id}">${p.name} (${p.nik})</option>`).join('');
+                }
+            } catch (error) {
+                console.error('Failed to load patients:', error);
+            }
+        }
+
+        async function loadVisits() {
+            try {
+                const response = await api.get('/api/visits', { limit: 100 });
+                if (response.success) {
+                    visits = response.data.data;
+                    renderVisits(visits);
+                }
+            } catch (error) {
+                console.error('Failed to load visits:', error);
+                document.getElementById('visitTable').innerHTML = '<tr><td colspan="7" class="loading">Gagal memuat data</td></tr>';
+            }
+        }
+
+        function renderVisits(data) {
+            if (data.length === 0) {
+                document.getElementById('visitTable').innerHTML = '<tr><td colspan="7" class="loading">Tidak ada data kunjungan</td></tr>';
+                return;
+            }
+
+            const html = data.map((visit, index) => `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td>${visit.patient_name || '-'}</td>
+                    <td>${formatDate(visit.visit_date)}</td>
+                    <td>${visit.weight || '-'}</td>
+                    <td>${visit.blood_pressure || '-'}</td>
+                    <td>${truncate(visit.notes || '-', 50)}</td>
+                    <td>
+                        ${user.role === 'bidan' ? `
+                            <button class="btn-action btn-edit" onclick="openEditModal(${visit.id})">Edit</button>
+                            <button class="btn-action btn-delete" onclick="deleteVisit(${visit.id})">Hapus</button>
+                        ` : ''}
+                    </td>
+                </tr>
+            `).join('');
+
+            document.getElementById('visitTable').innerHTML = html;
+        }
+
+        function openCreateModal() {
+            editingId = null;
+            document.getElementById('modalTitle').textContent = 'Tambah Kunjungan';
+            document.getElementById('visitForm').reset();
+            document.getElementById('visitId').value = '';
+            document.getElementById('visitModal').classList.add('show');
+        }
+
+        async function openEditModal(id) {
+            editingId = id;
+            document.getElementById('modalTitle').textContent = 'Edit Kunjungan';
+
+            try {
+                const response = await api.get(`/api/visits/${id}`);
+                if (response.success) {
+                    const visit = response.data;
+                    document.getElementById('visitId').value = visit.id;
+                    document.getElementById('patient_id').value = visit.patient_id;
+                    document.getElementById('visit_date').value = visit.visit_date;
+                    document.getElementById('weight').value = visit.weight || '';
+                    document.getElementById('blood_pressure').value = visit.blood_pressure || '';
+                    document.getElementById('notes').value = visit.notes || '';
+                    document.getElementById('visitModal').classList.add('show');
+                }
+            } catch (error) {
+                showError('Gagal memuat data kunjungan');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('visitModal').classList.remove('show');
+        }
+
+        document.getElementById('visitForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const data = {
+                patient_id: parseInt(document.getElementById('patient_id').value),
+                visit_date: document.getElementById('visit_date').value,
+                weight: document.getElementById('weight').value || null,
+                blood_pressure: document.getElementById('blood_pressure').value || null,
+                notes: document.getElementById('notes').value || null
+            };
+
+            const btnSubmit = document.getElementById('btnSubmit');
+            showLoading(btnSubmit);
+
+            try {
+                let response;
+                if (editingId) {
+                    response = await api.put(`/api/visits/${editingId}`, data);
+                } else {
+                    response = await api.post('/api/visits', data);
+                }
+
+                if (response.success) {
+                    showSuccess(editingId ? 'Kunjungan berhasil diupdate' : 'Kunjungan berhasil ditambahkan');
+                    closeModal();
+                    loadVisits();
+                }
+            } catch (error) {
+                showError(error.message || 'Gagal menyimpan data');
+            } finally {
+                hideLoading(btnSubmit);
+            }
+        });
+
+        async function deleteVisit(id) {
+            if (!showConfirm('Apakah Anda yakin ingin menghapus data kunjungan ini?')) {
+                return;
+            }
+            try {
+                const response = await api.delete(`/api/visits/${id}`);
+                if (response.success) {
+                    showSuccess('Kunjungan berhasil dihapus');
+                    loadVisits();
+                }
+            } catch (error) {
+                showError('Gagal menghapus kunjungan');
+            }
+        }
+
+        requireAuth();
+        loadPatients();
+        loadVisits();
+    </script>
+</body>
+
+</html>

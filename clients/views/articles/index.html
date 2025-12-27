@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artikel Edukasi - KindWell</title>
+    <link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+
+<body>
+    <nav class="navbar">
+        <a href="../dashboard/dashboard.html" class="navbar-brand">🤱 KindWell</a>
+        <div class="navbar-user">
+            <button class="btn-logout" onclick="logout()">Keluar</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header">
+            <h1>📚 Artikel Edukasi</h1>
+            <button class="btn-primary" onclick="openCreateModal()" id="btnCreate">+ Tambah Artikel</button>
+        </div>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 Cari artikel..." onkeyup="searchArticles()">
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Judul</th>
+                        <th>Konten</th>
+                        <th>Penulis</th>
+                        <th>Tanggal</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="articleTable">
+                    <tr>
+                        <td colspan="6" class="loading">Memuat data...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="articleModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Tambah Artikel</h2>
+                <button class="btn-close" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="articleForm">
+                <input type="hidden" id="articleId">
+
+                <div class="form-group">
+                    <label for="title">Judul Artikel *</label>
+                    <input type="text" id="title" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="content">Konten *</label>
+                    <textarea id="content" rows="10" required></textarea>
+                </div>
+
+                <button type="submit" class="btn-primary" id="btnSubmit">Simpan</button>
+            </form>
+        </div>
+    </div>
+    </div>
+
+    <!-- Modal View Article -->
+    <div class="modal" id="viewModal">
+        <div class="modal-content" style="max-width: 800px;">
+            <div class="modal-header">
+                <h2 id="viewTitle">Judul Artikel</h2>
+                <button class="btn-close" onclick="closeViewModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="padding: 20px 0;">
+                <div
+                    style="color: #666; font-size: 0.9rem; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+                    <span id="viewAuthor">Penulis: -</span> | <span id="viewDate">Tanggal: -</span>
+                </div>
+                <div id="viewContent" style="white-space: pre-wrap; line-height: 1.6; color: #333;">
+                    Isi artikel...
+                </div>
+            </div>
+            <div class="modal-footer" style="margin-top: 20px; text-align: right;">
+                <button class="btn-primary" onclick="closeViewModal()">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../../js/api-client.js"></script>
+    <script src="../../js/auth.js"></script>
+    <script src="../../js/ui-utils.js"></script>
+    <script>
+        let articles = [];
+        let editingId = null;
+        const user = getCurrentUser();
+
+        if (user && user.role !== 'bidan') {
+            document.getElementById('btnCreate').style.display = 'none';
+        }
+
+        async function loadArticles() {
+            try {
+                const response = await api.get('/api/articles', { limit: 100 });
+                if (response.success) {
+                    articles = response.data.data;
+                    renderArticles(articles);
+                }
+            } catch (error) {
+                console.error('Failed to load articles:', error);
+                document.getElementById('articleTable').innerHTML = '<tr><td colspan="6" class="loading">Gagal memuat data</td></tr>';
+            }
+        }
+
+        function renderArticles(data) {
+            if (data.length === 0) {
+                document.getElementById('articleTable').innerHTML = '<tr><td colspan="6" class="loading">Tidak ada artikel</td></tr>';
+                return;
+            }
+
+            const html = data.map((article, index) => {
+                article.index = index; // Add index for view modal
+                return `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td><a href="#" onclick="openViewModal(${article.index}, event)" style="color: #667eea; text-decoration: none; font-weight: 600;">${article.title}</a></td>
+                    <td>${truncate(article.content, 80)}</td>
+                    <td>${article.author_name || 'Admin'}</td>
+                    <td>${formatDate(article.created_at)}</td>
+                    <td>
+                        ${user.role === 'bidan' ? `
+                            <button class="btn-action btn-edit" onclick="openEditModal(${article.id})">Edit</button>
+                            <button class="btn-action btn-delete" onclick="deleteArticle(${article.id})">Hapus</button>
+                        ` : ''}
+                    </td>
+                </tr>
+            `}).join('');
+
+            document.getElementById('articleTable').innerHTML = html;
+        }
+
+        function searchArticles() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = articles.filter(a =>
+                a.title.toLowerCase().includes(query) ||
+                a.content.toLowerCase().includes(query)
+            );
+            renderArticles(filtered);
+        }
+
+        function openCreateModal() {
+            editingId = null;
+            document.getElementById('modalTitle').textContent = 'Tambah Artikel';
+            document.getElementById('articleForm').reset();
+            document.getElementById('articleId').value = '';
+            document.getElementById('articleModal').classList.add('show');
+        }
+
+        async function openEditModal(id) {
+            editingId = id;
+            document.getElementById('modalTitle').textContent = 'Edit Artikel';
+
+            try {
+                const response = await api.get(`/api/articles/${id}`);
+                if (response.success) {
+                    const article = response.data;
+                    document.getElementById('articleId').value = article.id;
+                    document.getElementById('title').value = article.title;
+                    document.getElementById('content').value = article.content;
+                    document.getElementById('articleModal').classList.add('show');
+                }
+            } catch (error) {
+                showError('Gagal memuat data artikel');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('articleModal').classList.remove('show');
+        }
+
+        function openViewModal(index, event) {
+            if (event) event.preventDefault();
+            const article = articles[index];
+            document.getElementById('viewTitle').textContent = article.title;
+            document.getElementById('viewAuthor').textContent = 'Penulis: ' + (article.author_name || 'Admin');
+            document.getElementById('viewDate').textContent = 'Tanggal: ' + formatDate(article.created_at);
+            document.getElementById('viewContent').textContent = article.content;
+            document.getElementById('viewModal').classList.add('show');
+        }
+
+        function closeViewModal() {
+            document.getElementById('viewModal').classList.remove('show');
+        }
+
+        document.getElementById('articleForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const data = {
+                title: document.getElementById('title').value,
+                content: document.getElementById('content').value
+            };
+
+            const btnSubmit = document.getElementById('btnSubmit');
+            showLoading(btnSubmit);
+
+            try {
+                let response;
+                if (editingId) {
+                    response = await api.put(`/api/articles/${editingId}`, data);
+                } else {
+                    response = await api.post('/api/articles', data);
+                }
+
+                if (response.success) {
+                    showSuccess(editingId ? 'Artikel berhasil diupdate' : 'Artikel berhasil ditambahkan');
+                    closeModal();
+                    loadArticles();
+                }
+            } catch (error) {
+                showError(error.message || 'Gagal menyimpan data');
+            } finally {
+                hideLoading(btnSubmit);
+            }
+        });
+
+        async function deleteArticle(id) {
+            if (!showConfirm('Apakah Anda yakin ingin menghapus artikel ini?')) {
+                return;
+            }
+            try {
+                const response = await api.delete(`/api/articles/${id}`);
+                if (response.success) {
+                    showSuccess('Artikel berhasil dihapus');
+                    loadArticles();
+                }
+            } catch (error) {
+                showError('Gagal menghapus artikel');
+            }
+        }
+
+        requireAuth();
+        loadArticles();
+    </script>
+</body>
+
+</html>
